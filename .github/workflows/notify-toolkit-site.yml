@@ -6,7 +6,6 @@ on:
       - main
     paths:
       - '*.py'
-      - 'application-agent/**'
       - 'config.example.json'
       - 'docs/**'
       - 'pyproject.toml'
@@ -25,7 +24,6 @@ on:
       - synchronize
     paths:
       - '*.py'
-      - 'application-agent/**'
       - 'config.example.json'
       - 'docs/**'
       - 'pyproject.toml'
@@ -61,12 +59,14 @@ jobs:
       # This privileged workflow must never check out, download, or execute the
       # pull request head. Only GitHub-generated metadata is dispatched.
       - name: Validate dispatch configuration
+        id: validate
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "${GH_TOKEN:-}" ]]; then
-            echo "::error::Repository secret SITE_DISPATCH_TOKEN is not configured."
-            exit 1
+          if [[ -z "${GH_TOKEN:-}" || -z "${TARGET_REPOSITORY:-}" ]]; then
+            echo "::warning::Site dispatch skipped: configure SITE_DISPATCH_TOKEN and SITE_TARGET_REPOSITORY to enable it."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           if [[ ! "$SOURCE_SHA" =~ ^[0-9a-f]{40,64}$ ]]; then
             echo "::error::Unexpected source commit identifier."
@@ -76,8 +76,10 @@ jobs:
             echo "::error::Unexpected pull request number."
             exit 1
           fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
 
       - name: Dispatch trusted metadata to the site repository
+        if: steps.validate.outputs.configured == 'true'
         shell: bash
         run: |
           set -euo pipefail
