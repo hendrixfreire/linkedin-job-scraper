@@ -1,0 +1,69 @@
+{
+  "source_json": "data/linkedin_jobs_new.json",
+  "linkedin": {
+    "enabled": true,
+    "keywords": [
+      "data engineer",
+      "analytics engineer",
+      "data analyst",
+      "data analytics manager",
+      "BI manager",
+      "business intelligence manager",
+      "head de dados",
+      "AI engineer",
+      "data scientist",
+      "cientista de dados",
+      "engenheiro de dados",
+      "data architect",
+      "analista de dados",
+      "data platform engineer",
+      "gerente de dados",
+      "gerente de BI",
+      "gerente de business intelligence",
+      "coordenador de dados",
+      "data lead"
+    ],
+    "company_blocklist": [
+      "jobgether",
+      "bairesdev",
+      "tata consultancy",
+      "fullstack",
+      "indi staffing"
+    ],
+    "max_pages": 2,
+    "max_jobs": 8
+  },
+  "database": "data/candidaturas.db",
+  "profile": "data/profile.json",
+  "run_control": "data/run_control.json",
+  "hourly_lock": "data/hourly.lock",
+  "screenshot_dir": "reports/screenshots",
+  "browser_profiles": {
+    "brave": "data/browser-profile-brave",
+    "chrome": "data/browser-profile-chrome",
+    "chromium": "data/browser-profile-chromium"
+  },
+  "browser_candidates": [
+    {
+      "name": "brave",
+      "executable_path": null
+    },
+    {
+      "name": "chrome",
+      "executable_path": null
+    },
+    {
+      "name": "chromium",
+      "executable_path": null
+    }
+  ],
+  "browser_enabled": true,
+  "headless": true,
+  "auto_submit": false,
+  "allowed_ats": ["greenhouse", "ashby", "factorial"],
+  "dry_run_allowed_ats": ["greenhouse", "lever", "ashby", "gupy", "peopleforce", "factorial", "workday", "smartrecruiters", "solides", "recruitee", "workable", "teamtailor", "bamboohr", "inhire", "quickin", "abler", "kenoby", "pandape", "compleo"],
+  "min_fit_score": 75,
+  "daily_target_min": 10,
+  "notification_target": "discord:<home-channel>",
+  "dashboard_port": 8765
+}
