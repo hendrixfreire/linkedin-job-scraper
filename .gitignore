@@ -1,48 +1,19 @@
-# Output files (created at runtime)
-jobs.md
-jobs_new.json
-seen.json
-keywords.json
-
-# Custom output directory (if user runs locally)
-linkedin-jobs/
-
-# Runtime-only application-agent data
-**/config.json
-**/.env
-**/.env.*
-!**/.env.example
-**/data/profile.json
-**/data/*.db
-**/data/*.db-*
-**/data/*.lock
-**/data/browser-profile*/
-**/data/run_control.json
-**/reports/*.md
-**/reports/screenshots/
-**/reports/evidence/
-**/cookies/
-**/sessions/
-**/*.pdf
-
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-*.egg-info/
 .venv/
-venv/
-env/
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
 .DS_Store
-
-# OS
-Thumbs.db
+.maestri/
+__pycache__/
+.pytest_cache/
+data/*.db
+data/*.db-*
+data/*.db.bak-*
+data/*.lock
+data/browser-profile/
+data/browser-profile-*/
+data/profile.json
+data/run_control.json
+data/linkedin_jobs_new.json
+reports/*.md
+reports/screenshots/
+reports/evidence/
+reports/dry-runs/
+reports/submissions/
