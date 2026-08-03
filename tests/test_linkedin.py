@@ -87,12 +87,12 @@ def test_discovery_continues_when_one_search_request_fails():
     assert [job["id"] for job in jobs] == ["123"]
 
 
-def test_discovery_skips_reposted_title_and_company_before_fetching_details():
+def test_duplicate_title_and_company_is_only_a_signal_not_a_filter():
     requested = []
 
     def fetch(url: str) -> str:
         requested.append(url)
-        return SEARCH_HTML.replace("123", "456")
+        return DETAIL_HTML if "jobPosting/456" in url else SEARCH_HTML.replace("123", "456")
 
     jobs = discover_linkedin_jobs(
         {"keywords": ["data engineer"], "max_pages": 1},
@@ -100,5 +100,29 @@ def test_discovery_skips_reposted_title_and_company_before_fetching_details():
         fetch_url=fetch,
     )
 
-    assert jobs == []
-    assert not any("jobPosting/456" in url for url in requested)
+    assert [job["id"] for job in jobs] == ["456"]
+    assert jobs[0]["possible_duplicate"] is True
+    assert any("jobPosting/456" in url for url in requested)
+
+
+def test_detail_failure_is_recorded_and_later_card_is_still_enriched():
+    cards = "".join(
+        SEARCH_HTML.replace("123", str(job_id)).replace("Acme", f"Acme {job_id}")
+        for job_id in range(123, 132)
+    )
+
+    def fetch(url: str) -> str:
+        if "jobPosting/123" in url:
+            raise TimeoutError("LinkedIn timeout")
+        return DETAIL_HTML if "jobPosting/" in url else cards
+
+    result = discover_linkedin_jobs(
+        {"keywords": ["data engineer"], "max_pages": 1, "max_jobs": 1},
+        fetch_url=fetch,
+    )
+
+    assert [job["id"] for job in result] == ["124"]
+    assert result.errors[0]["stage"] == "fetch_detail"
+    assert result.errors[0]["type"] == "TimeoutError"
+    assert result.errors[0]["job_id"] == "123"
+    assert result.stats["cards_examined"] == 9
