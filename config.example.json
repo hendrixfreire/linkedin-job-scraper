@@ -31,6 +31,7 @@
       "indi staffing"
     ],
     "max_pages": 2,
+    "max_cards": 50,
     "max_jobs": 8
   },
   "database": "data/candidaturas.db",

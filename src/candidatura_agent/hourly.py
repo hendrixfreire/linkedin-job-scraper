@@ -66,6 +66,8 @@ def run_pipeline(
     profile = json.loads(_resolve(root, config["profile"]).read_text())
     source_path = _resolve(root, config["source_json"])
     discovered = None
+    discovery_errors: list[dict] = []
+    discovery_stats: dict[str, int] = {}
     discovery_config = config.get("linkedin", {})
     if discovery_config.get("enabled"):
         known_jobs = db.list_jobs()
@@ -83,6 +85,8 @@ def run_pipeline(
             known_external_ids=known_external_ids,
             known_job_keys=known_job_keys,
         )
+        discovery_errors = list(getattr(jobs, "errors", []))
+        discovery_stats = dict(getattr(jobs, "stats", {}))
         _write_json_atomic(source_path, jobs)
         discovered = len(jobs)
     ingested = ingest_linkedin_json(db, source_path)
@@ -162,6 +166,8 @@ def run_pipeline(
         "started_at": started.isoformat(timespec="seconds"),
         "finished_at": datetime.now().isoformat(timespec="seconds"),
         "discovered": discovered,
+        "discovery_errors": discovery_errors,
+        "discovery_stats": discovery_stats,
         "ingested": ingested,
         "qualified": qualified,
         "rejected": rejected,

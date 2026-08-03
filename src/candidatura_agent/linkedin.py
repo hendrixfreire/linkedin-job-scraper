@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Callable
+from datetime import datetime, timezone
 from html import unescape
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -12,6 +14,7 @@ from .assets import extract_linkedin_description
 
 SEARCH_URL = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
 DETAIL_URL = "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{job_id}"
+logger = logging.getLogger(__name__)
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -140,6 +143,29 @@ def _detail(html: str) -> dict[str, str | bool]:
     }
 
 
+class DiscoveryResult(list):
+    """Lista de vagas com telemetria de uma execução de descoberta."""
+
+    def __init__(self, jobs: list[dict], *, errors: list[dict], stats: dict[str, int]):
+        super().__init__(jobs)
+        self.errors = errors
+        self.stats = stats
+
+
+def _record_error(errors: list[dict], *, stage: str, error: Exception,
+                  job: dict | None = None, url: str = "") -> None:
+    record = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "stage": stage,
+        "type": type(error).__name__,
+        "error": str(error)[:300],
+        "job_id": str((job or {}).get("id") or ""),
+        "url": url or str((job or {}).get("url") or ""),
+    }
+    errors.append(record)
+    logger.warning("LinkedIn discovery failure: %s", record)
+
+
 def discover_linkedin_jobs(
     config: dict, *, known_external_ids: set[str] | None = None,
     known_job_keys: set[str] | None = None,
@@ -150,19 +176,36 @@ def discover_linkedin_jobs(
     blocklist = [str(item).lower() for item in config.get("company_blocklist", [])]
     max_pages = int(config.get("max_pages", 2))
     max_jobs = int(config.get("max_jobs", 8))
+    max_cards = min(50, max(1, int(config.get("max_cards", 50))))
     known_external_ids = known_external_ids or set()
     known_job_keys = known_job_keys or set()
     found: dict[str, dict] = {}
+    errors: list[dict] = []
+    stats = {"search_requests": 0, "cards_examined": 0, "details_attempted": 0}
+    duplicate_signals = 0
 
     for search in _build_searches(keywords):
         for page in range(max_pages):
             url = f"{SEARCH_URL}?{urlencode({**search, 'start': page * 25})}"
+            stats["search_requests"] += 1
             try:
                 html = fetch_url(url)
-            except Exception:
+            except Exception as error:
+                _record_error(errors, stage="search", error=error, url=url)
                 continue
-            for job in _parse_search_results(html):
+            try:
+                parsed_jobs = _parse_search_results(html)
+            except Exception as error:
+                _record_error(errors, stage="parse_search", error=error, url=url)
+                continue
+            for job in parsed_jobs:
+                if len(found) >= max_cards:
+                    break
                 found.setdefault(job["id"], job)
+            if len(found) >= max_cards:
+                break
+        if len(found) >= max_cards:
+            break
 
     eligible = []
     batch_keys = set()
@@ -171,7 +214,8 @@ def discover_linkedin_jobs(
             continue
         key = job_key(job["title"], job["company"])
         if key in known_job_keys or key in batch_keys:
-            continue
+            duplicate_signals += 1
+            job["possible_duplicate"] = True
         batch_keys.add(key)
         title = job["title"].lower()
         location = job["location"].lower()
@@ -185,12 +229,21 @@ def discover_linkedin_jobs(
         eligible.append(job)
 
     jobs = []
-    for job in eligible[:max_jobs]:
+    for job in eligible:
+        if len(jobs) >= max_jobs:
+            break
+        detail_url = DETAIL_URL.format(job_id=job["id"])
+        stats["details_attempted"] += 1
         try:
-            html = fetch_url(DETAIL_URL.format(job_id=job["id"]))
-        except Exception:
+            html = fetch_url(detail_url)
+        except Exception as error:
+            _record_error(errors, stage="fetch_detail", error=error, job=job, url=detail_url)
             continue
-        details = _detail(html)
+        try:
+            details = _detail(html)
+        except Exception as error:
+            _record_error(errors, stage="parse_detail", error=error, job=job, url=detail_url)
+            continue
         if details["closed"] or str(details["work_mode"]).lower() not in {
             "remote", "remoto", "hybrid", "híbrido",
         }:
@@ -203,4 +256,7 @@ def discover_linkedin_jobs(
             "heuristic_score": score,
             "heuristic_reason": reason,
         })
-    return jobs
+    stats["cards_examined"] = len(found)
+    stats["errors"] = len(errors)
+    stats["possible_duplicate_signals"] = duplicate_signals
+    return DiscoveryResult(jobs, errors=errors, stats=stats)
