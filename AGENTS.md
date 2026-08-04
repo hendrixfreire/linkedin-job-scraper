@@ -1,7 +1,7 @@
 # AGENTS.md — Candidatura Agent
 
-## Referência principal
-Antes de qualquer ação, leia `CLAUDE.md`.
+## Fonte compartilhada
+Este arquivo é a fonte canônica do contexto compartilhado do projeto. O `CLAUDE.md` contém apenas o delta técnico específico do Claude Code e referencia este arquivo com `@AGENTS.md`.
 
 ## Documentação complementar
 - `README.md` — arquitetura e operação
